@@ -131,6 +131,9 @@
         // HtmlService có thể lồng thêm iframe trung gian; xác thực origin Google
         // theo hostname HTTPS, không giả định source luôn là frame.contentWindow.
         if(!isTrustedAppsScriptOrigin(origin) || !event.source) return;
+        // V1.6.5: chỉ nhận thông điệp từ khung nằm BÊN TRONG trang PWA này
+        // (chặn Apps Script/khung của bên thứ ba ở cửa sổ khác).
+        try { if(event.source.top !== window) return; } catch(sourceError) { return; }
 
         if(data.app === 'AN_DUC_BOOT' && data.type === 'ready'){
           showReady();
@@ -146,7 +149,7 @@
             response.success = true;
           } else if(data.action === 'set') {
             var tokenValue = String(data.value || '');
-            if(!tokenValue) throw new Error('Token phiên rỗng.');
+            if(!/^[0-9a-f-]{36}$/i.test(tokenValue)) throw new Error('Token phiên không hợp lệ.');
             localStorage.setItem(key, tokenValue);
             response.success = localStorage.getItem(key) === tokenValue;
             if(!response.success) throw new Error('Không xác minh được việc lưu phiên.');
