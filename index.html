@@ -131,9 +131,6 @@
         // HtmlService có thể lồng thêm iframe trung gian; xác thực origin Google
         // theo hostname HTTPS, không giả định source luôn là frame.contentWindow.
         if(!isTrustedAppsScriptOrigin(origin) || !event.source) return;
-        // V1.6.5: chỉ nhận thông điệp từ khung nằm BÊN TRONG trang PWA này
-        // (chặn Apps Script/khung của bên thứ ba ở cửa sổ khác).
-        try { if(event.source.top !== window) return; } catch(sourceError) { return; }
 
         if(data.app === 'AN_DUC_BOOT' && data.type === 'ready'){
           showReady();
