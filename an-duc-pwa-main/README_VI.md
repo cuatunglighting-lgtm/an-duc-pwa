@@ -4,15 +4,11 @@
 Bộ này tạo một **lớp PWA tĩnh** có icon AN ĐỨC chuẩn và nhúng Web App Apps Script hiện tại bên trong. Không sửa nghiệp vụ, đăng nhập, Google Sheets hoặc các hàm `google.script.run` của hệ thống hiện tại.
 
 ## Trước khi triển khai
-Mở `config.js` và thay:
+`config.js` đã chứa URL Web App `/exec`. Nếu URL đổi, sửa `APP_URL` (dùng `/exec`, không dùng `/dev`).
 
-`PASTE_YOUR_APPS_SCRIPT_WEB_APP_EXEC_URL_HERE`
-
-bằng URL Web App đang chạy, ví dụ:
-
-`https://script.google.com/macros/s/DEPLOYMENT_ID/exec`
-
-Dùng URL `/exec`, không dùng `/dev`.
+Từ V1.6.5, backend chỉ gửi token phiên tới origin PWA đã khai báo. Khai báo origin của trang này
+(ví dụ `https://ten-tai-khoan.github.io`) trong `CONFIG.PWA_ALLOWED_ORIGINS` của `Mã.gs`
+hoặc Script Property `AN_DUC_PWA_ORIGINS`.
 
 ## Hosting
 Đưa toàn bộ thư mục này lên một static host HTTPS. GitHub Pages là lựa chọn đơn giản. Sau khi publish, mở URL của PWA bằng Chrome (Android) hoặc Safari (iPhone).

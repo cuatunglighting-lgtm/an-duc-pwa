@@ -146,7 +146,7 @@
             response.success = true;
           } else if(data.action === 'set') {
             var tokenValue = String(data.value || '');
-            if(!tokenValue) throw new Error('Token phiên rỗng.');
+            if(!/^[0-9a-f-]{36}$/i.test(tokenValue)) throw new Error('Token phiên không hợp lệ.');
             localStorage.setItem(key, tokenValue);
             response.success = localStorage.getItem(key) === tokenValue;
             if(!response.success) throw new Error('Không xác minh được việc lưu phiên.');
