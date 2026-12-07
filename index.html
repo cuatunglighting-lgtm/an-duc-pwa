@@ -25,6 +25,7 @@
   <script>
     // V1.8.0: icon/logo do ADMIN đổi trong app – áp ngay từ bản lưu ở máy (origin GitHub),
     // trước khi trình duyệt / iOS đọc icon "Thêm vào MH chính".
+    window.__AN_DUC_T0 = Date.now();   // V1.8.3: mốc đo thời gian mở app
     (function(){
       try{
         var b = JSON.parse(localStorage.getItem('AN_DUC_BRANDING_V1') || 'null');
@@ -92,6 +93,44 @@
         var b = window.__AN_DUC_BRAND__;
         if(b && (b.logo || b.icon)) document.getElementById('loadingLogo').src = b.logo || b.icon;
       })();
+      // Khung chia sẻ phiếu: người dùng bấm nút ở trang chính → được phép mở bảng chia sẻ (Zalo…).
+      function showShareSheet(name, dataUrl, text){
+        var old = document.getElementById('anDucShare'); if(old) old.remove();
+        var parts = dataUrl.split(','), bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+        for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        var blob = new Blob([arr], {type:'image/png'}), file = null;
+        try{ file = new File([blob], name, {type:'image/png'}); }catch(e){}
+        var canShare = !!(file && navigator.canShare && navigator.canShare({files:[file]}));
+        var wrap = document.createElement('div'); wrap.id = 'anDucShare';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(10,25,45,.55);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif';
+        var url = URL.createObjectURL(blob);
+        wrap.innerHTML = '<div style="width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom))">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:17px">Gửi phiếu thu</b><button data-a="close" style="min-width:44px;min-height:44px;border:0;border-radius:12px;background:#e6edf5;font-size:22px">×</button></div>' +
+          '<div style="font-size:13px;color:#56677e;margin-bottom:8px"></div>' +
+          '<img alt="" style="display:block;width:100%;max-height:46vh;object-fit:contain;border:1px solid #dfe6ef;border-radius:10px;background:#f4f7fb">' +
+          '<div style="display:grid;gap:8px;margin-top:12px">' +
+          (canShare ? '<button data-a="share" style="min-height:54px;border:0;border-radius:14px;background:#0068ff;color:#fff;font-size:16px;font-weight:800">💬 Gửi qua Zalo / ứng dụng khác</button>' :
+            '<button data-a="zalo" style="min-height:54px;border:0;border-radius:14px;background:#0068ff;color:#fff;font-size:16px;font-weight:800">💬 Tải ảnh & mở Zalo</button>') +
+          '<button data-a="save" style="min-height:48px;border:1px solid #cfd8e3;border-radius:14px;background:#fff;font-size:15px;font-weight:700">⤓ Lưu ảnh phiếu</button></div>' +
+          '<div style="font-size:12.5px;color:#65748b;margin-top:8px">' + (canShare ? 'Trong bảng chia sẻ, chọn Zalo rồi chọn người nhận.' : 'Máy tính: ảnh được tải về, Zalo Web (chat.zalo.me) mở ra – chọn người nhận rồi kéo ảnh vào khung chat.') + '</div></div>';
+        wrap.querySelector('img').src = url;
+        wrap.children[0].children[1].textContent = text;
+        document.body.appendChild(wrap);
+        function close(){ wrap.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 3000); }
+        function save(){ var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+        wrap.addEventListener('click', function(e){
+          var b = e.target.closest ? e.target.closest('[data-a]') : null;
+          if(e.target === wrap) return close();
+          if(!b) return;
+          var act = b.getAttribute('data-a');
+          if(act === 'close') close();
+          else if(act === 'save') save();
+          else if(act === 'zalo'){ save(); try{ window.open('https://chat.zalo.me/', '_blank'); }catch(err){} }
+          else if(act === 'share'){
+            navigator.share({files:[file], title:text, text:text}).then(close).catch(function(err){ if(!err || err.name !== 'AbortError'){ save(); } });
+          }
+        });
+      }
       var ICON_SIZES = [32, 120, 152, 167, 180, 192];
       // Tạo ảnh đúng từng kích thước thiết bị từ icon 512px admin tải lên.
       function makeSizes(icon, done){
@@ -193,6 +232,38 @@
 
         if(data.app === 'AN_DUC_BOOT' && data.type === 'ready'){
           showReady();
+          return;
+        }
+        // V1.8.3: Gửi phiếu thu (ảnh PNG) qua Zalo / ứng dụng khác bằng bảng chia sẻ của điện thoại.
+        if(data.app === 'AN_DUC_SHARE_V1' && data.type === 'request' && typeof data.id === 'string' && data.id.length <= 100){
+          var sr = {app:'AN_DUC_SHARE_V1', type:'response', id:data.id, success:true};
+          try{
+            var nm = String(data.name || ''), du = String(data.dataUrl || ''), tx = String(data.text || '').slice(0, 200);
+            if(!/^[A-Za-z0-9_.\-]{1,80}\.png$/.test(nm)) throw new Error('Tên file không hợp lệ.');
+            if(!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(du) || du.length > 8000000) throw new Error('Ảnh không hợp lệ.');
+            showShareSheet(nm, du, tx);
+          }catch(shareError){ sr.success = false; sr.error = String(shareError && shareError.message || shareError); }
+          event.source.postMessage(sr, event.origin);
+          return;
+        }
+        // V1.8.3: kho nhỏ cho hồ sơ đăng nhập gọn (tên, vai trò, quyền) để lần sau mở app hiện ngay.
+        if(data.app === 'AN_DUC_KV_V1' && data.type === 'request' && typeof data.id === 'string' && data.id.length <= 100){
+          var kv = {app:'AN_DUC_KV_V1', type:'response', id:data.id, success:true};
+          try{
+            if(data.key === 't0' && data.action === 'get'){ kv.value = String(window.__AN_DUC_T0 || ''); }
+            else if(data.key === 'profile'){
+              var PK = 'AN_DUC_PROFILE_V1';
+              if(data.action === 'get') kv.value = localStorage.getItem(PK) || '';
+              else if(data.action === 'set'){
+                var v = String(data.value || '');
+                if(v.length > 4000) throw new Error('Dữ liệu quá lớn.');
+                JSON.parse(v);
+                localStorage.setItem(PK, v);
+              }else if(data.action === 'remove') localStorage.removeItem(PK);
+              else return;
+            }else return;
+          }catch(kvError){ kv.success = false; kv.error = String(kvError && kvError.message || kvError); }
+          event.source.postMessage(kv, event.origin);
           return;
         }
         if(data.app === 'AN_DUC_BRANDING_V1' && data.type === 'request' && typeof data.id === 'string' && data.id.length <= 100){

@@ -1,7 +1,7 @@
 // V1.8.0 – mở app nhanh: trả ngay bản đã lưu trong máy (stale-while-revalidate),
 // đồng thời tải bản mới từ GitHub ở nền cho lần mở sau.
 // Trước đây index.html dùng network-first nên mỗi lần mở phải chờ GitHub (chậm khi mạng yếu).
-const CACHE = 'an-duc-pwa-v18-v181';
+const CACHE = 'an-duc-pwa-v19-v183';
 const ASSETS = [
   './', './index.html', './config.js', './manifest.json',
   './icon-120.png','./icon-152.png','./icon-167.png',
