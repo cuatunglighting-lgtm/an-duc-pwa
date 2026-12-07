@@ -22,6 +22,25 @@
   <link rel="apple-touch-icon" sizes="152x152" href="./icon-152.png">
   <link rel="apple-touch-icon" sizes="167x167" href="./icon-167.png">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+  <script>
+    // V1.8.0: icon/logo do ADMIN đổi trong app – áp ngay từ bản lưu ở máy (origin GitHub),
+    // trước khi trình duyệt / iOS đọc icon "Thêm vào MH chính".
+    (function(){
+      try{
+        var b = JSON.parse(localStorage.getItem('AN_DUC_BRANDING_V1') || 'null');
+        if(!b || !b.icon || !/^data:image\/(png|jpeg|webp);base64,/.test(b.icon)) return;
+        // Mỗi thẻ icon nhận ảnh đúng kích thước của nó (iPhone 180, iPad 152/167, Android 192/512…).
+        var sz = b.sizes || {};
+        var links = document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]');
+        for(var i = 0; i < links.length; i++){
+          var n = parseInt(links[i].getAttribute('sizes') || '32', 10) || 32;
+          var src = sz[n] || b.icon;
+          links[i].href = src; links[i].type = src.slice(5, src.indexOf(';'));
+        }
+        window.__AN_DUC_BRAND__ = b;
+      }catch(e){}
+    })();
+  </script>
   <style>
     html,body{margin:0;width:100%;height:100%;background:#fff;overflow:hidden}
     body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
@@ -44,7 +63,7 @@
   <div id="app"></div>
   <div id="loading">
     <div id="loadingBox">
-      <img src="./icon-180.png" alt="AN ĐỨC">
+      <img id="loadingLogo" src="./icon-180.png" alt="AN ĐỨC">
       <strong>AN ĐỨC</strong>
       <span id="loadingText">Đang kết nối hệ thống AN ĐỨC…</span>
       <small id="loadingHint">Vui lòng giữ ứng dụng trong khi tải dữ liệu.</small>
@@ -60,6 +79,46 @@
   <script>
     (function(){
       var url = window.AN_DUC_CONFIG && window.AN_DUC_CONFIG.APP_URL;
+      var BRAND_KEY = 'AN_DUC_BRANDING_V1';
+      var BRAND_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/;
+      var DEFAULT_ICONS = [];
+      (function(){
+        var links = document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]');
+        var defs = {'120x120':'./icon-120.png','152x152':'./icon-152.png','167x167':'./icon-167.png','180x180':'./icon-180.png','192x192':'./icon-192.png','512x512':'./icon-512.png'};
+        for(var i = 0; i < links.length; i++){
+          var sz = links[i].getAttribute('sizes') || '';
+          DEFAULT_ICONS.push([links[i], defs[sz] || './logo-thon-an-duc.svg', defs[sz] ? 'image/png' : 'image/svg+xml']);
+        }
+        var b = window.__AN_DUC_BRAND__;
+        if(b && (b.logo || b.icon)) document.getElementById('loadingLogo').src = b.logo || b.icon;
+      })();
+      var ICON_SIZES = [32, 120, 152, 167, 180, 192];
+      // Tạo ảnh đúng từng kích thước thiết bị từ icon 512px admin tải lên.
+      function makeSizes(icon, done){
+        if(typeof Image === 'undefined') return done(null);
+        var img = new Image();
+        img.onload = function(){
+          var out = {};
+          try{
+            ICON_SIZES.forEach(function(n){
+              var c = document.createElement('canvas'); c.width = c.height = n;
+              var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, n, n);
+              out[n] = c.toDataURL('image/png');
+            });
+          }catch(e){ out = null; }
+          done(out);
+        };
+        img.onerror = function(){ done(null); };
+        img.src = icon;
+      }
+      function applyBrand(b){
+        var ok = b && b.icon && BRAND_RE.test(b.icon), sz = (ok && b.sizes) || {};
+        DEFAULT_ICONS.forEach(function(d){
+          var n = parseInt(d[0].getAttribute('sizes') || '32', 10) || 32, src = ok ? (sz[n] || b.icon) : d[1];
+          d[0].href = src; d[0].type = ok ? src.slice(5, src.indexOf(';')) : d[2];
+        });
+        document.getElementById('loadingLogo').src = ok ? (b.logo && BRAND_RE.test(b.logo) ? b.logo : b.icon) : './icon-180.png';
+      }
       if(!url || url.indexOf('/exec') === -1){
         document.getElementById('loading').style.display='none';
         document.getElementById('error').style.display='block';
@@ -134,6 +193,38 @@
 
         if(data.app === 'AN_DUC_BOOT' && data.type === 'ready'){
           showReady();
+          return;
+        }
+        if(data.app === 'AN_DUC_BRANDING_V1' && data.type === 'request' && typeof data.id === 'string' && data.id.length <= 100){
+          var br = {app:'AN_DUC_BRANDING_V1', type:'response', id:data.id, success:true};
+          try{
+            var saved = JSON.parse(localStorage.getItem(BRAND_KEY) || 'null') || {};
+            if(data.action === 'get'){
+              br.version = String(saved.version || ''); br.logo = String(saved.logo || '');
+            }else if(data.action === 'update'){
+              var v = String(data.version || '');
+              if(!/^\d{0,20}$/.test(v)) throw new Error('Phiên bản giao diện không hợp lệ.');
+              if(!v){ localStorage.removeItem(BRAND_KEY); applyBrand(null); }
+              else{
+                var logo = String(data.logo || ''), icon = String(data.icon || '');
+                if(!BRAND_RE.test(icon) || icon.length > 400000 || (logo && (!BRAND_RE.test(logo) || logo.length > 200000))) throw new Error('Ảnh giao diện không hợp lệ.');
+                var nb = {version:v, logo:logo, icon:icon};
+                localStorage.setItem(BRAND_KEY, JSON.stringify(nb));
+                applyBrand(nb);
+                makeSizes(icon, function(sizes){
+                  if(!sizes) return;
+                  try{
+                    var cur = JSON.parse(localStorage.getItem(BRAND_KEY) || 'null');
+                    if(!cur || cur.version !== v) return;
+                    cur.sizes = sizes;
+                    localStorage.setItem(BRAND_KEY, JSON.stringify(cur));
+                    applyBrand(cur);
+                  }catch(e){}
+                });
+              }
+            }else return;
+          }catch(brandError){ br.success = false; br.error = String(brandError && brandError.message || brandError); }
+          event.source.postMessage(br, event.origin);
           return;
         }
         if(data.app !== 'AN_DUC_SESSION_BRIDGE_V1' || data.type !== 'request' || typeof data.id !== 'string' || data.id.length > 100) return;
