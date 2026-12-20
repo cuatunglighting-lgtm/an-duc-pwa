@@ -98,22 +98,26 @@
         var old = document.getElementById('anDucShare'); if(old) old.remove();
         var parts = dataUrl.split(','), bin = atob(parts[1]), arr = new Uint8Array(bin.length);
         for(var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        var blob = new Blob([arr], {type:'image/png'}), file = null;
-        try{ file = new File([blob], name, {type:'image/png'}); }catch(e){}
+        var isPdf = /\.pdf$/.test(name), mime = isPdf ? 'application/pdf' : 'image/png';
+        var blob = new Blob([arr], {type:mime}), file = null;
+        try{ file = new File([blob], name, {type:mime}); }catch(e){}
         var canShare = !!(file && navigator.canShare && navigator.canShare({files:[file]}));
         var wrap = document.createElement('div'); wrap.id = 'anDucShare';
         wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(10,25,45,.55);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif';
         var url = URL.createObjectURL(blob);
         wrap.innerHTML = '<div style="width:100%;max-width:520px;max-height:92vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom))">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:17px">Gửi phiếu thu</b><button data-a="close" style="min-width:44px;min-height:44px;border:0;border-radius:12px;background:#e6edf5;font-size:22px">×</button></div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:17px">' + (isPdf ? '📄 File PDF báo cáo' : 'Gửi phiếu thu') + '</b><button data-a="close" style="min-width:44px;min-height:44px;border:0;border-radius:12px;background:#e6edf5;font-size:22px">×</button></div>' +
           '<div style="font-size:13px;color:#56677e;margin-bottom:8px"></div>' +
-          '<img alt="" style="display:block;width:100%;max-height:46vh;object-fit:contain;border:1px solid #dfe6ef;border-radius:10px;background:#f4f7fb">' +
+          (isPdf ? '<div style="padding:14px;border:1px solid #dfe6ef;border-radius:12px;background:#f4f7fb;font-weight:700;word-break:break-all">📄 ' + name.replace(/[<>&"]/g, '') + '<div style="font-weight:400;font-size:12.5px;color:#56677e;margin-top:4px">' + Math.max(1, Math.round(arr.length / 1024)) + ' KB</div></div>' :
+            '<img alt="" style="display:block;width:100%;max-height:46vh;object-fit:contain;border:1px solid #dfe6ef;border-radius:10px;background:#f4f7fb">') +
           '<div style="display:grid;gap:8px;margin-top:12px">' +
           (canShare ? '<button data-a="share" style="min-height:54px;border:0;border-radius:14px;background:#0068ff;color:#fff;font-size:16px;font-weight:800">💬 Gửi qua Zalo / ứng dụng khác</button>' :
-            '<button data-a="zalo" style="min-height:54px;border:0;border-radius:14px;background:#0068ff;color:#fff;font-size:16px;font-weight:800">💬 Tải ảnh & mở Zalo</button>') +
-          '<button data-a="save" style="min-height:48px;border:1px solid #cfd8e3;border-radius:14px;background:#fff;font-size:15px;font-weight:700">⤓ Lưu ảnh phiếu</button></div>' +
-          '<div style="font-size:12.5px;color:#65748b;margin-top:8px">' + (canShare ? 'Trong bảng chia sẻ, chọn Zalo rồi chọn người nhận.' : 'Máy tính: ảnh được tải về, Zalo Web (chat.zalo.me) mở ra – chọn người nhận rồi kéo ảnh vào khung chat.') + '</div></div>';
-        wrap.querySelector('img').src = url;
+            '<button data-a="zalo" style="min-height:54px;border:0;border-radius:14px;background:#0068ff;color:#fff;font-size:16px;font-weight:800">💬 Tải ' + (isPdf ? 'file' : 'ảnh') + ' & mở Zalo</button>') +
+          (isPdf ? '<button data-a="print" style="min-height:50px;border:0;border-radius:14px;background:#0f7a3d;color:#fff;font-size:15px;font-weight:800">🖨 Mở PDF để xem / in</button>' : '') +
+          '<button data-a="save" style="min-height:48px;border:1px solid #cfd8e3;border-radius:14px;background:#fff;font-size:15px;font-weight:700">⤓ Lưu ' + (isPdf ? 'file PDF' : 'ảnh phiếu') + '</button></div>' +
+          '<div style="font-size:12.5px;color:#65748b;margin-top:8px">' + (canShare ? 'Trong bảng chia sẻ, chọn Zalo rồi chọn người nhận.' : 'Máy tính: ' + (isPdf ? 'file' : 'ảnh') + ' được tải về, Zalo Web (chat.zalo.me) mở ra – chọn người nhận rồi kéo ' + (isPdf ? 'file' : 'ảnh') + ' vào khung chat.') +
+          (isPdf ? '<br>In: bấm "Mở PDF để xem / in" → iPhone: nút Chia sẻ → In; máy tính: Ctrl+P.' : '') + '</div></div>';
+        if(!isPdf) wrap.querySelector('img').src = url;
         wrap.children[0].children[1].textContent = text;
         document.body.appendChild(wrap);
         function close(){ wrap.remove(); setTimeout(function(){ URL.revokeObjectURL(url); }, 3000); }
@@ -125,6 +129,7 @@
           var act = b.getAttribute('data-a');
           if(act === 'close') close();
           else if(act === 'save') save();
+          else if(act === 'print'){ var w = null; try{ w = window.open(url, '_blank'); }catch(err){} if(!w) save(); }
           else if(act === 'zalo'){ save(); try{ window.open('https://chat.zalo.me/', '_blank'); }catch(err){} }
           else if(act === 'share'){
             navigator.share({files:[file], title:text, text:text}).then(close).catch(function(err){ if(!err || err.name !== 'AbortError'){ save(); } });
@@ -239,8 +244,9 @@
           var sr = {app:'AN_DUC_SHARE_V1', type:'response', id:data.id, success:true};
           try{
             var nm = String(data.name || ''), du = String(data.dataUrl || ''), tx = String(data.text || '').slice(0, 200);
-            if(!/^[A-Za-z0-9_.\-]{1,80}\.png$/.test(nm)) throw new Error('Tên file không hợp lệ.');
-            if(!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(du) || du.length > 8000000) throw new Error('Ảnh không hợp lệ.');
+            if(!/^[A-Za-z0-9_.\-]{1,80}\.(png|pdf)$/.test(nm)) throw new Error('Tên file không hợp lệ.');
+            var okPng = /\.png$/.test(nm) && /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(du), okPdf = /\.pdf$/.test(nm) && /^data:application\/pdf;base64,[A-Za-z0-9+\/=]+$/.test(du);
+            if(!(okPng || okPdf) || du.length > 20000000) throw new Error('File không hợp lệ.');
             showShareSheet(nm, du, tx);
           }catch(shareError){ sr.success = false; sr.error = String(shareError && shareError.message || shareError); }
           event.source.postMessage(sr, event.origin);
